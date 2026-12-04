@@ -22,9 +22,10 @@ function session(request,key) {
   const [expires,signature] = value.split('.');
   return Number(expires) > Date.now()/1000 && timingSafeEqual(Buffer.from(signature),Buffer.from(sign(expires,key)));
 }
+const validId = id => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
 function normalize(body) {
   const {id,day,initials,amount,method,specialty = "Не указано"} = body;
-  if (!/^[a-f0-9-]{36}$/.test(id) || !date(day) || !/^(?:\p{L}\.){1,3}$/u.test(initials) ||
+  if (!validId(id) || !date(day) || !/^(?:\p{L}\.){1,3}$/u.test(initials) ||
       !Number.isSafeInteger(amount) || amount < 1 || amount > 9999999900 || !METHODS.includes(method) || !SPECIALTIES.includes(specialty)) return null;
   return {id,day,initials,amount,method,specialty};
 }
@@ -50,9 +51,21 @@ export function makeHandler(loadStore, password) {
         }
         if (action === 'logout') return json({},200,{'Set-Cookie':cookie('',0)});
         if (!session(request,key)) return error('Войдите в онлайн-отчёт.',401);
+        if (action === 'archive') {
+          if (!date(body.day) || !validId(body.id)) return error('Некорректная запись.',400);
+          const store = loadStore();
+          const recordKey = body.day+'/'+body.id;
+          if (await store.get(recordKey,{type:'json'})) {
+            await store.setJSON(recordKey+'.archived',{archivedAt:new Date().toISOString()});
+          }
+          return json({});
+        }
         const row = normalize(body);
         if (action !== 'records' || !row) return error('Некорректные данные оплаты.',400);
-        await loadStore().setJSON(row.day+'/'+row.id,row);
+        const store = loadStore();
+        const recordKey = row.day+'/'+row.id;
+        if (await store.get(recordKey+'.archived',{type:'json'})) return json({archived:true});
+        await store.setJSON(recordKey,row);
         return json({},201);
       }
       if (request.method !== 'GET' || action !== 'records') return error('Запрос не поддерживается.',405);
@@ -61,7 +74,9 @@ export function makeHandler(loadStore, password) {
       if (!date(start) || !date(end) || start > end) return error('Проверьте диапазон дат.',400);
       const store = loadStore();
       const {blobs} = await store.list({prefix:start === end ? start+'/' : undefined});
-      const selected = blobs.filter(({key})=>key.slice(0,10)>=start && key.slice(0,10)<=end);
+      const archived = new Set(blobs.filter(({key})=>key.endsWith('.archived')).map(({key})=>key.slice(0,-9)));
+      const selected = blobs.filter(({key})=>!key.endsWith('.archived') && !archived.has(key) &&
+        key.slice(0,10)>=start && key.slice(0,10)<=end);
       const records = [];
       for (let offset=0;offset<selected.length;offset+=24) {
         const batch = await Promise.all(selected.slice(offset,offset+24).map(({key})=>store.get(key,{type:'json'})));
