@@ -18,6 +18,7 @@
 <label>Дата выдачи документа<input name="docIssued" type="date" required></label>
 <label>Кем выдан документ<input name="docAuthority" required maxlength="160"></label>
 <label>Врач / специалист<select name="doctor" required><option value="">Выберите специальность</option><option>Кардиолог</option><option>Невролог</option><option>Травматолог</option><option>Хирург</option><option>Оториноларинголог (ЛОР)</option><option>Офтальмолог</option><option>Эндокринолог</option><option>Уролог</option><option>Гинеколог</option><option>Дерматолог</option><option>Педиатр</option><option>Терапевт</option><option>Стоматолог</option><option>Другой специалист</option><option>Другая услуга</option></select></label>
+<label id="customDoctorLabel" hidden><span id="customDoctorText">Название специальности</span><input name="customDoctor" maxlength="80" placeholder="Например, Ревматолог" disabled><small>Укажите только название, без ФИО.</small></label>
 <label>Платная услуга<input name="service" maxlength="120" required></label>
 <label>Сумма, ₸<input name="amount" type="number" step="0.01" min="0.01" max="99999999" required></label>
 <label>Способ оплаты<select name="method"><option>Наличные</option><option>Карта</option><option>QR</option></select></label>
@@ -207,6 +208,13 @@ entry.onsubmit = event => {
   try {
     const row = Object.fromEntries(new FormData(entry));
     for (const key of Object.keys(row)) row[key] = row[key].trim();
+    if (customCategories.has(row.doctor)) {
+      const custom = normalizeSpecialty(row.customDoctor);
+      if (!custom) throw new Error('Введите название без ФИО, до 80 символов.');
+      row.doctor = custom;
+      row.customSpecialty = custom;
+    }
+    delete row.customDoctor;
     if (!row.fio || !row.phone || !row.service) throw new Error('Заполните обязательные поля.');
     row.day = localDay();
     if (!row.address || !row.docNumber || !row.docAuthority) throw new Error('Заполните адрес и данные документа.');
@@ -219,6 +227,7 @@ entry.onsubmit = event => {
     records.push(row);
     localStorage.setItem(storageKey,JSON.stringify(records));
     entry.reset();
+    updateCustomDoctor();
     entryStatus.textContent = 'Запись № ' + row.id + ' сохранена';
     showContract(row);
     showReport();
@@ -250,7 +259,28 @@ function initialsOf(name) {
     .map(word => Array.from(word)[0].toUpperCase()+'.').join('');
 }
 const SPECIALTIES = ["Кардиолог", "Невролог", "Травматолог", "Хирург", "Оториноларинголог (ЛОР)", "Офтальмолог", "Эндокринолог", "Уролог", "Гинеколог", "Дерматолог", "Педиатр", "Терапевт", "Стоматолог", "Другой специалист", "Другая услуга"];
+const customCategories = new Set(['Другой специалист','Другая услуга']);
+function normalizeSpecialty(value) {
+  if (typeof value !== 'string') return '';
+  const label = value.trim().replace(/ +/g,' ');
+  return label.length <= 80 && /^\p{L}[\p{L}\p{M} ().,\/\-–]*$/u.test(label) ? label : '';
+}
+function updateCustomDoctor() {
+  const selection = entry.elements.doctor.value;
+  const custom = customCategories.has(selection);
+  const field = entry.elements.customDoctor;
+  const isService = selection === 'Другая услуга';
+  document.querySelector('#customDoctorLabel').hidden = !custom;
+  document.querySelector('#customDoctorText').textContent = isService ? 'Название другой услуги' : 'Название специальности';
+  field.placeholder = isService ? 'Например, УЗИ' : 'Например, Ревматолог';
+  field.disabled = !custom;
+  field.required = custom;
+  if (!custom) field.value = '';
+}
+entry.elements.doctor.addEventListener('change',updateCustomDoctor);
 function specialtyOf(row) {
+  const custom = normalizeSpecialty(row.customSpecialty);
+  if (custom) return custom;
   const doctor = (row.doctor || '').trim().toLowerCase();
   if (doctor === 'невропатолог') return 'Невролог';
   if (doctor === 'лор') return 'Оториноларинголог (ЛОР)';
