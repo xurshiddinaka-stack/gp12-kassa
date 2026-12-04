@@ -1,0 +1,77 @@
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { getStore } from '@netlify/blobs';
+
+const METHODS = ['Наличные', 'Карта', 'QR'];
+const SESSION_SECONDS = 8 * 3600;
+const json = (body, status = 200, headers = {}) => Response.json(body, {
+  status, headers: {'Cache-Control':'no-store', ...headers}
+});
+const error = (message, status) => json({error:message},status);
+const hash = value => createHash('sha256').update(value).digest();
+const sign = (value, key) => createHmac('sha256',key).update(value).digest('hex');
+const cookie = (value,maxAge) => 'gp12_report='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+maxAge;
+function date(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0,10) === value;
+}
+function session(request,key) {
+  const value = request.headers.get('Cookie')?.match(/(?:^|;\s*)gp12_report=(\d{1,12}\.[a-f0-9]{64})(?:;|$)/)?.[1];
+  if (!value) return false;
+  const [expires,signature] = value.split('.');
+  return Number(expires) > Date.now()/1000 && timingSafeEqual(Buffer.from(signature),Buffer.from(sign(expires,key)));
+}
+function normalize(body) {
+  const {id,day,initials,amount,method} = body;
+  if (!/^[a-f0-9-]{36}$/.test(id) || !date(day) || !/^(?:\p{L}\.){1,3}$/u.test(initials) ||
+      !Number.isSafeInteger(amount) || amount < 1 || amount > 9999999900 || !METHODS.includes(method)) return null;
+  return {id,day,initials,amount,method};
+}
+export function makeHandler(loadStore, password) {
+  const key = typeof password === 'string' && password.length >= 16 ? hash(password) : null;
+  return async request => {
+    try {
+      if (!key) return error('Онлайн-отчёт ещё не настроен.',503);
+      const url = new URL(request.url);
+      const action = url.searchParams.get('action') || 'records';
+      if (request.method === 'POST') {
+        if (request.headers.get('Origin') !== url.origin ||
+            !/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type') || '')) return error('Запрос отклонён.',403);
+        const raw = await request.text();
+        if (raw.length > 2048) return error('Запрос слишком большой.',413);
+        let body;
+        try { body = JSON.parse(raw); } catch { return error('Некорректные данные.',400); }
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return error('Некорректные данные.',400);
+        if (action === 'login') {
+          if (typeof body.password !== 'string' || !timingSafeEqual(hash(body.password),key)) return error('Неверный пароль.',403);
+          const expires = String(Math.floor(Date.now()/1000) + SESSION_SECONDS);
+          return json({},200,{'Set-Cookie':cookie(expires+'.'+sign(expires,key),SESSION_SECONDS)});
+        }
+        if (action === 'logout') return json({},200,{'Set-Cookie':cookie('',0)});
+        if (!session(request,key)) return error('Войдите в онлайн-отчёт.',401);
+        const row = normalize(body);
+        if (action !== 'records' || !row) return error('Некорректные данные оплаты.',400);
+        await loadStore().setJSON(row.day+'/'+row.id,row);
+        return json({},201);
+      }
+      if (request.method !== 'GET' || action !== 'records') return error('Запрос не поддерживается.',405);
+      if (!session(request,key)) return error('Войдите в онлайн-отчёт.',401);
+      const start = url.searchParams.get('start'), end = url.searchParams.get('end');
+      if (!date(start) || !date(end) || start > end) return error('Проверьте диапазон дат.',400);
+      const store = loadStore();
+      const {blobs} = await store.list({prefix:start === end ? start+'/' : undefined});
+      const selected = blobs.filter(({key})=>key.slice(0,10)>=start && key.slice(0,10)<=end);
+      const records = [];
+      for (let offset=0;offset<selected.length;offset+=24) {
+        const batch = await Promise.all(selected.slice(offset,offset+24).map(({key})=>store.get(key,{type:'json'})));
+        records.push(...batch.filter(Boolean));
+      }
+      records.sort((a,b)=>b.day.localeCompare(a.day) || a.initials.localeCompare(b.initials));
+      return json({records});
+    } catch {
+      return error('Хранилище недоступно. Попробуйте ещё раз.',503);
+    }
+  };
+}
+export default makeHandler(() => getStore({name:'gp12-initials-report',consistency:'strong',region:'eu-central-1'}),process.env.GP12_REPORT_PASSWORD);
+export const config = {path:'/api/report', rateLimit:{windowLimit:60,windowSize:60,aggregateBy:['ip','domain']}};
