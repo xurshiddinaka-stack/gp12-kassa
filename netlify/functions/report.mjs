@@ -23,10 +23,14 @@ function session(request,key) {
   return Number(expires) > Date.now()/1000 && timingSafeEqual(Buffer.from(signature),Buffer.from(sign(expires,key)));
 }
 const validId = id => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
+function validSpecialty(value) {
+  return SPECIALTIES.includes(value) || (typeof value === 'string' && value.length <= 80 &&
+    /^\p{L}[\p{L}\p{M} ().,\/\-–]*$/u.test(value));
+}
 function normalize(body) {
   const {id,day,initials,amount,method,specialty = "Не указано"} = body;
   if (!validId(id) || !date(day) || !/^(?:\p{L}\.){1,3}$/u.test(initials) ||
-      !Number.isSafeInteger(amount) || amount < 1 || amount > 9999999900 || !METHODS.includes(method) || !SPECIALTIES.includes(specialty)) return null;
+      !Number.isSafeInteger(amount) || amount < 1 || amount > 9999999900 || !METHODS.includes(method) || !validSpecialty(specialty)) return null;
   return {id,day,initials,amount,method,specialty};
 }
 export function makeHandler(loadStore, password) {
