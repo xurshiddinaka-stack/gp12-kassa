@@ -17,7 +17,7 @@
 <label>Номер документа<input name="docNumber" required maxlength="40"></label>
 <label>Дата выдачи документа<input name="docIssued" type="date" required></label>
 <label>Кем выдан документ<input name="docAuthority" required maxlength="160"></label>
-<label>Врач / специалист<input name="doctor" maxlength="100" placeholder="Например, кардиолог"></label>
+<label>Врач / специалист<select name="doctor" required><option value="">Выберите специальность</option><option>Кардиолог</option><option>Невролог</option><option>Травматолог</option><option>Хирург</option><option>Оториноларинголог (ЛОР)</option><option>Офтальмолог</option><option>Эндокринолог</option><option>Уролог</option><option>Гинеколог</option><option>Дерматолог</option><option>Педиатр</option><option>Терапевт</option><option>Стоматолог</option><option>Другой специалист</option><option>Другая услуга</option></select></label>
 <label>Платная услуга<input name="service" maxlength="120" required></label>
 <label>Сумма, ₸<input name="amount" type="number" step="0.01" min="0.01" max="99999999" required></label>
 <label>Способ оплаты<select name="method"><option>Наличные</option><option>Карта</option><option>QR</option></select></label>
@@ -26,13 +26,13 @@
 <section id="preview" hidden><h2 id="previewTitle">Договор</h2><button id="wordButton" type="button">Скачать договор Word (.docx)</button> <button id="printButton" type="button" class="secondary">Печать / PDF</button><iframe id="contractFrame" title="Договор оказания платных медицинских услуг"></iframe><p><a href="https://adilet.zan.kz/rus/docs/V2000021559" target="_blank" rel="noopener">Типовая форма на «Әділет»</a></p></section>
 <section><h2>Отчёт для бухгалтерии</h2><form id="report"><div class="grid"><label>С даты<input name="start" type="date" required></label><label>По дату<input name="end" type="date" required></label></div>
 <div class="actions"><button class="secondary">Показать</button><button name="download" value="1">Выгрузить в Excel</button><output id="reportStatus" role="status"></output></div></form>
-<div id="tableBox"><table><thead><tr><th>Дата</th><th>Договор</th><th>Пациент</th><th>Врач</th><th>Услуга</th><th>Сумма, ₸</th><th>Чек ККМ</th></tr></thead><tbody id="rows"></tbody></table></div></section><section id="cloudReport"><h2>Общий онлайн-отчёт</h2>
-<p>Инициалы пациента, дата, сумма и способ оплаты.</p>
+<div id="tableBox"><table><thead><tr><th>Дата</th><th>Договор</th><th>Пациент</th><th>Врач</th><th>Услуга</th><th>Сумма, ₸</th><th>Чек ККМ</th><th>Действие</th></tr></thead><tbody id="rows"></tbody></table></div></section><section id="cloudReport"><h2>Общий онлайн-отчёт</h2>
+<p>Инициалы пациента, специальность врача, дата, сумма и способ оплаты.</p>
 <div class="actions"><button type="button" id="cloudLoad">Обновить онлайн-отчёт</button>
 <button type="button" id="cloudExcel">Скачать онлайн-отчёт в Excel</button>
 <button type="button" class="secondary" id="cloudSync">Отправить сохранённые записи</button></div>
 <output id="cloudStatus" role="status"></output>
-<div style="overflow:auto"><table><thead><tr><th>Дата</th><th>Инициалы</th><th>Сумма, ₸</th><th>Оплата</th></tr></thead><tbody id="cloudRows"></tbody></table></div>
+<div style="overflow:auto"><table><thead><tr><th>Дата</th><th>Инициалы</th><th>Специальность врача</th><th>Сумма, ₸</th><th>Оплата</th><th>Действие</th></tr></thead><tbody id="cloudRows"></tbody></table></div>
 </section></main>
 <script>
 const CONTRACT = "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\"><style>\n@page{size:A4;margin:9mm 11mm}\nbody{font:9.5pt/1.06 \"Times New Roman\",serif;color:#111;margin:14px auto;padding:0 12px;max-width:188mm;overflow-wrap:anywhere}\nh2{text-align:center;font-size:10.5pt;margin:2pt 0 0;break-after:avoid}\np{margin:0 0 0.5pt}.value{font-size:12pt;font-weight:bold}\ntable{width:100%;border-collapse:collapse;table-layout:fixed}\ntd{width:50%;vertical-align:top;padding:0.5pt 3pt}tr{break-inside:avoid}\n@media print{body{margin:0;padding:0;max-width:none} }\n<\/style><h2>Договор № <strong class=\"value\">GP12_ID<\/strong> оказания платных медицинских услуг<\/h2><p>город Шымкент                                               <strong class=\"value\">GP12_DAY<\/strong><\/p><p><strong class=\"value\">GP12_FIO<\/strong>, ИИН <strong class=\"value\">GP12_IIN<\/strong>, именуемый в дальнейшем «Пациент», с одной стороны, и ГКП на ПХВ «Городская поликлиника № 12» УЗ г. Шымкент, БИН 091040004259, именуемый в дальнейшем «Исполнитель», в лице главного врача Б.Т. Берденова, действующий на основании Устава, с другой стороны, вместе именуемые «Стороны», заключили настоящий Договор о нижеследующем.<\/p><h2>1. Предмет Договора<\/h2><p>1) Исполнитель обязуется оказать Пациенту медицинские услуги: <strong class=\"value\">GP12_SERVICE<\/strong>. Врач / специалист: <strong class=\"value\">GP12_DOCTOR<\/strong>.<\/p><p>2) Пациент обязуется оплатить указанные услуги в размере, порядке и сроки, которые установлены настоящим Договором.<\/p><p>3) При необходимости пациенту могут быть оказаны дополнительные медицинские услуги, перечень и сроки которых согласуются Сторонами в дополнительном соглашении к настоящему Договору.<\/p><p>Исполнитель оказывает услуги в соответствии с лицензией на осуществление медицинской деятельности № 0000015DX от 10.10.2018. Лицензиар — Департамент Комитета медицинского и фармацевтического контроля Министерства здравоохранения Республики Казахстан по городу Шымкент.<\/p><h2>2. Права и обязанности Сторон<\/h2><p>1) Исполнитель обязуется организовывать и осуществлять медицинскую деятельность в соответствии с законодательством Республики Казахстан и с учетом стандартов медицинской помощи, обеспечить Пациента бесплатной, доступной и достоверной информацией об оказываемой медицинской помощи.<\/p><p>После исполнения Договора Исполнитель выдает Пациенту медицинские документы, отражающие состояние его здоровья после получения платных медицинских услуг, включая сведения о результатах обследования, диагнозе, методах лечения, лекарственных препаратах и медицинских изделиях.<\/p><p>2) Пациент обязуется оплачивать услуги Исполнителя в порядке, сроки и на условиях, установленных настоящим Договором, и информировать Исполнителя о перенесенных заболеваниях, известных ему аллергических реакциях и противопоказаниях.<\/p><p>3) Исполнитель имеет право получать от Пациента необходимую информацию и вознаграждение за оказание услуг по настоящему Договору.<\/p><p>4) Пациент имеет право получать услуги, предусмотренные настоящим Договором, и информацию о своих правах и обязанностях, состоянии своего здоровья.<\/p><p>5) Пациент и Исполнитель обладают иными правами и несут обязанности, предусмотренные законодательством Республики Казахстан.<\/p><h2>3. Стоимость услуг и порядок оплаты<\/h2><p>1) Стоимость медицинских услуг составляет <strong class=\"value\">GP12_AMOUNT<\/strong> тенге.<\/p><p>2) Вознаграждение перечисляют на расчетный счет Исполнителя или вносят в кассу Исполнителя не позднее дня оказания услуги.<\/p><h2>4. Ответственность Сторон<\/h2><p>1) Исполнитель несет ответственность перед Пациентом за неисполнение или ненадлежащее исполнение условий настоящего Договора, несоблюдение требований к методам диагностики, профилактики и лечения, разрешенным на территории Республики Казахстан, а также в случае причинения вреда здоровью и жизни Пациента.<\/p><p>2) За нарушение сроков исполнения услуг Пациент вправе требовать от Исполнителя выплаты неустойки в размере 0,1 % за каждый день просрочки от стоимости услуги, срок оказания которой нарушен Исполнителем.<\/p><p>3) За нарушение сроков оплаты медицинских услуг Исполнитель вправе требовать от Пациента выплаты неустойки в размере ___ % за каждый день просрочки от стоимости услуги, не оплаченной Пациентом.<\/p><p>4) Стороны освобождаются от ответственности за неисполнение обязательств вследствие обстоятельств непреодолимой силы и по иным основаниям, предусмотренным законом.<\/p><h2>5. Порядок изменения и расторжения Договора<\/h2><p>1) Договор может быть расторгнут по соглашению Сторон, а также в иных случаях, предусмотренных действующим законодательством.<\/p><p>2) Изменения, дополнения и расторжение Договора действительны при условии их письменного оформления.<\/p><p>3) При отказе Пациента от получения медицинских услуг после заключения Договора Пациент оплачивает Исполнителю фактически понесенные расходы, связанные с исполнением обязательств по Договору.<\/p><h2>6. Заключительные положения<\/h2><p>1) Договор вступает в силу с момента подписания Сторонами и действует до 31.12.2026.<\/p><p>2) Договор составлен в двух экземплярах, по одному для каждой из Сторон.<\/p><h2>7. Реквизиты и подписи Сторон<\/h2><table><tr><td>Исполнитель<\/td><td>Пациент<\/td><\/tr><tr><td>ГКП на ПХВ «Городская поликлиника № 12»<\/td><td>ФИО: <strong class=\"value\">GP12_FIO<\/strong><\/td><\/tr><tr><td>Адрес: г. Шымкент, Сайрам ж/м, квартал 240, строение 190<\/td><td>Дата рождения: <strong class=\"value\">GP12_BIRTH<\/strong><br>ИИН: <strong class=\"value\">GP12_IIN<\/strong><br>Адрес: <strong class=\"value\">GP12_ADDRESS<\/strong><\/td><\/tr><tr><td>БИН: 091040004259<\/td><td>Документ: <strong class=\"value\">GP12_DOCTYPE<\/strong> № <strong class=\"value\">GP12_DOCNUMBER<\/strong><br>Дата выдачи: <strong class=\"value\">GP12_DOCISSUED<\/strong><br>Кем выдан: <strong class=\"value\">GP12_DOCAUTHORITY<\/strong><br>Телефон: <strong class=\"value\">GP12_PHONE<\/strong><\/td><\/tr><tr><td>Главный врач __________ Б.Т. Берденов<\/td><td>Подпись: __________________________<\/td><\/tr><\/table><\/html>";
@@ -93,7 +93,7 @@ function showContract(row) {
 function range() {
   const {start, end} = Object.fromEntries(new FormData(report));
   if (start > end) throw new Error('Начальная дата должна быть не позже конечной.');
-  return {start,end,records:readRecords().filter(row => row.day >= start && row.day <= end)};
+  return {start,end,records:readRecords().filter(row => !row.archived && row.day >= start && row.day <= end)};
 }
 
 function showReport() {
@@ -110,6 +110,7 @@ function showReport() {
     for (const value of [row.fio,row.doctor,row.service,money.format(row.amount/100),row.receipt]) {
       tr.insertCell().textContent = value;
     }
+    tr.insertCell().append(archiveButton(row,false));
   }
   const total = records.reduce((sum,row) => sum + row.amount,0);
   reportStatus.textContent = 'Записей: ' + records.length + ' · Всего: ' + money.format(total/100) + ' ₸';
@@ -160,19 +161,25 @@ function archive(entries) {
 }
 
 function makeExcel(records, online = false) {
-  const headers = online ? ['Дата','Инициалы','Сумма, ₸','Способ оплаты'] : ['Дата','Договор №','ФИО','Дата рождения','ИИН','Телефон','Врач','Услуга','Сумма, ₸','Способ оплаты','Чек ККМ'];
-  const data = records.map(row => online ? [row.day,row.initials,row.amount/100,row.method] : [row.day,row.id,row.fio,row.birth,row.iin,row.phone,row.doctor,row.service,row.amount/100,row.method,row.receipt]);
+  const headers = online ? ['Дата','Инициалы','Специальность врача','Сумма, ₸','Способ оплаты'] : ['Дата','Договор №','ФИО','Дата рождения','ИИН','Телефон','Врач','Услуга','Сумма, ₸','Способ оплаты','Чек ККМ'];
+  const data = records.map(row => online ? [row.day,row.initials,row.specialty || "Не указано",row.amount/100,row.method] : [row.day,row.id,row.fio,row.birth,row.iin,row.phone,row.doctor,row.service,row.amount/100,row.method,row.receipt]);
   const total = records.reduce((sum,row) => sum + row.amount,0)/100;
-  const lines = [headers,...data,online ? ['Итого','',total] : ['Итого','','','','','','','',total]];
-  const lastColumn = online ? 'D' : 'K';
+  const lines = [headers,...data,online ? ['Итого','','',total] : ['Итого','','','','','','','',total]];
+  const lastColumn = online ? 'E' : 'K';
   const xml = lines.map((line,index) => '<row r="'+(index+1)+'">' + line.map((value,column) => {
     const ref = String.fromCharCode(65+column)+(index+1);
-    const style = index === 0 ? '1' : column === (online ? 2 : 8) ? '2' : '0';
+    const style = index === 0 ? '1' : column === (online ? 3 : 8) ? '2' : '0';
     return typeof value === 'number'
       ? '<c r="'+ref+'" s="'+style+'"><v>'+value+'</v></c>'
       : '<c r="'+ref+'" s="'+style+'" t="inlineStr"><is><t xml:space="preserve">'+escape(String(value ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,''))+'</t></is></c>';
   }).join('') + '</row>').join('');
   const entries = {...EXCEL};
+  if (online) {
+    const columns = [16,16,34,16,20];
+    entries['xl/worksheets/sheet1.xml'] = entries['xl/worksheets/sheet1.xml']
+      .replace(/<cols>.*?<\/cols>/s,'<cols>'+columns.map((width,i) =>
+        '<col width="'+width+'" customWidth="1" min="'+(i+1)+'" max="'+(i+1)+'"/>').join('')+'</cols>');
+  }
   entries['xl/worksheets/sheet1.xml'] = entries['xl/worksheets/sheet1.xml']
     .replace(/<dimension ref="[^"]+"\/>/, '<dimension ref="A1:'+lastColumn+lines.length+'"/>')
     .replace(/<autoFilter ref="[^"]+"\/>/, '<autoFilter ref="A1:'+lastColumn+(records.length+1)+'"/>')
@@ -242,17 +249,24 @@ function initialsOf(name) {
   return (name.match(/\p{L}+(?:[-’']\p{L}+)*/gu) || []).slice(0,3)
     .map(word => Array.from(word)[0].toUpperCase()+'.').join('');
 }
+const SPECIALTIES = ["Кардиолог", "Невролог", "Травматолог", "Хирург", "Оториноларинголог (ЛОР)", "Офтальмолог", "Эндокринолог", "Уролог", "Гинеколог", "Дерматолог", "Педиатр", "Терапевт", "Стоматолог", "Другой специалист", "Другая услуга"];
+function specialtyOf(row) {
+  const doctor = (row.doctor || '').trim().toLowerCase();
+  if (doctor === 'невропатолог') return 'Невролог';
+  if (doctor === 'лор') return 'Оториноларинголог (ЛОР)';
+  return SPECIALTIES.find(value => value.toLowerCase() === doctor) || (doctor ? 'Другой специалист' : 'Не указано');
+}
 async function publishPending(includePrevious) {
   const records = readRecords();
   if (!records.length) return;
-  const pending = records.filter(row => !row.cloudSent && (includePrevious || row.cloudId));
+  const pending = records.filter(row => !row.archived && ((!row.cloudSent && (includePrevious || row.cloudId)) || (includePrevious && row.cloudSent && !row.cloudSpecialtySent)));
   for (const row of pending) row.cloudId ||= crypto.randomUUID();
   if (pending.length) localStorage.setItem(storageKey,JSON.stringify(records));
   for (const row of pending) {
-    await cloud('records',{id:row.cloudId,day:row.day,initials:initialsOf(row.fio),amount:row.amount,method:row.method});
+    const result = await cloud('records',{id:row.cloudId,day:row.day,initials:initialsOf(row.fio),specialty:specialtyOf(row),amount:row.amount,method:row.method});
     const current = readRecords();
     const item = current.find(record => record.cloudId === row.cloudId);
-    if (item) { item.cloudSent = true; localStorage.setItem(storageKey,JSON.stringify(current)); }
+    if (item) { item.cloudSent = true; item.cloudSpecialtySent = true; if (result.archived) item.archived = true; localStorage.setItem(storageKey,JSON.stringify(current)); }
   }
 }
 async function readCloud() {
@@ -265,10 +279,39 @@ async function renderCloud() {
   body.replaceChildren();
   for (const row of records) {
     const tr = body.insertRow();
-    for (const value of [row.day,row.initials,money.format(row.amount/100),row.method]) tr.insertCell().textContent = value;
+    for (const value of [row.day,row.initials,row.specialty || "Не указано",money.format(row.amount/100),row.method]) tr.insertCell().textContent = value;
+    tr.insertCell().append(archiveButton(row,true));
   }
   const total = records.reduce((sum,row)=>sum+row.amount,0);
   cloudStatus.textContent = 'Записей: '+records.length+' · Всего: '+money.format(total/100)+' ₸';
+}
+function archiveButton(row, online) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'secondary';
+  button.textContent = 'Удалить';
+  button.onclick = async () => {
+    if (!confirm('Убрать эту запись из отчёта и суммы?')) return;
+    button.disabled = true;
+    try {
+      await syncJob;
+      const cloudId = online ? row.id : row.cloudId;
+      if (cloudId) await cloud('archive',{id:cloudId,day:row.day});
+      const records = readRecords();
+      const local = records.find(item => online ? item.cloudId === cloudId : item.id === row.id);
+      if (local) {
+        local.archived = true;
+        localStorage.setItem(storageKey,JSON.stringify(records));
+        if (document.querySelector('#previewTitle').textContent === 'Договор № '+local.id) preview.hidden = true;
+      }
+      showReport();
+      await renderCloud();
+    } catch(error) {
+      (online ? cloudStatus : reportStatus).textContent = error.message;
+      button.disabled = false;
+    }
+  };
+  return button;
 }
 function reportError(error) { cloudStatus.textContent = error.message; }
 document.querySelector('#cloudLoad').onclick = () => renderCloud().catch(reportError);
