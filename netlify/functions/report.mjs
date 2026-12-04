@@ -2,6 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
 
 const METHODS = ['Наличные', 'Карта', 'QR'];
+const SPECIALTIES = ["Кардиолог", "Невролог", "Травматолог", "Хирург", "Оториноларинголог (ЛОР)", "Офтальмолог", "Эндокринолог", "Уролог", "Гинеколог", "Дерматолог", "Педиатр", "Терапевт", "Стоматолог", "Другой специалист", "Другая услуга", "Не указано"];
 const SESSION_SECONDS = 8 * 3600;
 const json = (body, status = 200, headers = {}) => Response.json(body, {
   status, headers: {'Cache-Control':'no-store', ...headers}
@@ -22,10 +23,10 @@ function session(request,key) {
   return Number(expires) > Date.now()/1000 && timingSafeEqual(Buffer.from(signature),Buffer.from(sign(expires,key)));
 }
 function normalize(body) {
-  const {id,day,initials,amount,method} = body;
+  const {id,day,initials,amount,method,specialty = "Не указано"} = body;
   if (!/^[a-f0-9-]{36}$/.test(id) || !date(day) || !/^(?:\p{L}\.){1,3}$/u.test(initials) ||
-      !Number.isSafeInteger(amount) || amount < 1 || amount > 9999999900 || !METHODS.includes(method)) return null;
-  return {id,day,initials,amount,method};
+      !Number.isSafeInteger(amount) || amount < 1 || amount > 9999999900 || !METHODS.includes(method) || !SPECIALTIES.includes(specialty)) return null;
+  return {id,day,initials,amount,method,specialty};
 }
 export function makeHandler(loadStore, password) {
   const key = typeof password === 'string' && password.length >= 16 ? hash(password) : null;
