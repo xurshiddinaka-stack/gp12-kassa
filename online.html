@@ -328,10 +328,33 @@ async function renderCloud() {
   for (const row of records) {
     const tr = body.insertRow();
     for (const value of [row.day,row.initials,row.specialty || "Не указано",money.format(row.amount/100),row.method]) tr.insertCell().textContent = value;
-    tr.insertCell().append(archiveButton(row,true));
+    tr.insertCell().append(correctDateButton(row),archiveButton(row,true));
   }
   const total = records.reduce((sum,row)=>sum+row.amount,0);
   cloudStatus.textContent = 'Записей: '+records.length+' · Всего: '+money.format(total/100)+' ₸';
+}
+function correctDateButton(row) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'secondary';
+  button.textContent = 'Исправить дату';
+  button.style.marginRight = '0.4rem';
+  button.onclick = async () => {
+    const newDay = prompt('Фактическая дата оплаты (ГГГГ-ММ-ДД)',row.day);
+    if (newDay === null || newDay === row.day) return;
+    button.disabled = true;
+    try {
+      await syncJob;
+      await cloud('correct-date',{id:row.id,day:row.sourceDay || row.day,newDay:newDay.trim()});
+      await renderCloud();
+      syncStatus.hidden = false;
+      syncStatus.textContent = 'Дата оплаты исправлена: '+newDay.trim()+'.';
+    } catch(error) {
+      reportError(error);
+      button.disabled = false;
+    }
+  };
+  return button;
 }
 function archiveButton(row, online) {
   const button = document.createElement('button');
@@ -344,7 +367,7 @@ function archiveButton(row, online) {
     try {
       await syncJob;
       const cloudId = online ? row.id : row.cloudId;
-      if (cloudId) await cloud('archive',{id:cloudId,day:row.day});
+      if (cloudId) await cloud('archive',{id:cloudId,day:row.sourceDay || row.day});
       const records = readRecords();
       const local = records.find(item => online ? item.cloudId === cloudId : item.id === row.id);
       if (local) {
