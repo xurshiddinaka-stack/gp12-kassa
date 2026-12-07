@@ -17,7 +17,7 @@
 <label>Номер документа<input name="docNumber" required maxlength="40"></label>
 <label>Дата выдачи документа<input name="docIssued" type="date" required></label>
 <label>Кем выдан документ<input name="docAuthority" required maxlength="160"></label>
-<label>Врач / специалист<select name="doctor" required><option value="">Выберите специальность</option><option>Кардиолог</option><option>Невролог</option><option>Травматолог</option><option>Хирург</option><option>Оториноларинголог (ЛОР)</option><option>Офтальмолог</option><option>Эндокринолог</option><option>Уролог</option><option>Гинеколог</option><option>Дерматолог</option><option>Педиатр</option><option>Терапевт</option><option>Стоматолог</option><option>Другой специалист</option><option>Другая услуга</option></select></label>
+<label>Врач / специалист<select name="doctor" required><option value="">Выберите специальность</option><option>Кардиолог</option><option>Невролог</option><option>Травматолог</option><option>Хирург</option><option>Оториноларинголог (ЛОР)</option><option>Офтальмолог</option><option>Эндокринолог</option><option>Уролог</option><option>Гинеколог</option><option>Дерматолог</option><option>Педиатр</option><option>Терапевт</option><option>Стоматолог</option><option>Справка 075</option><option>Справка 072</option><option>Справка 028</option><option>Другой специалист</option><option>Другая услуга</option></select></label>
 <label id="customDoctorLabel" hidden><span id="customDoctorText">Название специальности</span><input name="customDoctor" maxlength="80" placeholder="Например, Ревматолог" disabled><small>Укажите только название, без ФИО.</small></label>
 <label>Платная услуга<input name="service" maxlength="120" required></label>
 <label>Сумма, ₸<input name="amount" type="number" step="0.01" min="0.01" max="99999999" required></label>
@@ -259,7 +259,7 @@ function initialsOf(name) {
   return (name.match(/\p{L}+(?:[-’']\p{L}+)*/gu) || []).slice(0,3)
     .map(word => Array.from(word)[0].toUpperCase()+'.').join('');
 }
-const SPECIALTIES = ["Кардиолог", "Невролог", "Травматолог", "Хирург", "Оториноларинголог (ЛОР)", "Офтальмолог", "Эндокринолог", "Уролог", "Гинеколог", "Дерматолог", "Педиатр", "Терапевт", "Стоматолог", "Другой специалист", "Другая услуга"];
+const SPECIALTIES = ["Кардиолог", "Невролог", "Травматолог", "Хирург", "Оториноларинголог (ЛОР)", "Офтальмолог", "Эндокринолог", "Уролог", "Гинеколог", "Дерматолог", "Педиатр", "Терапевт", "Стоматолог", "Справка 075", "Справка 072", "Справка 028", "Другой специалист", "Другая услуга"];
 const customCategories = new Set(['Другой специалист','Другая услуга']);
 function normalizeSpecialty(value) {
   if (typeof value !== 'string') return '';
