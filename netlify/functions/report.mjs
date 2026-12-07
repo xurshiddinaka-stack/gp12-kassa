@@ -55,6 +55,17 @@ export function makeHandler(loadStore, password) {
         }
         if (action === 'logout') return json({},200,{'Set-Cookie':cookie('',0)});
         if (!session(request,key)) return error('Войдите в онлайн-отчёт.',401);
+        if (action === 'correct-date') {
+          if (!date(body.day) || !date(body.newDay) || !validId(body.id)) return error('Проверьте дату записи.',400);
+          const store = loadStore();
+          const recordKey = body.day+'/'+body.id;
+          const [record, archived] = await Promise.all([
+            store.get(recordKey,{type:'json'}), store.get(recordKey+'.archived',{type:'json'})
+          ]);
+          if (!record || archived) return error('Запись недоступна для исправления.',404);
+          await store.setJSON(recordKey+'.date',{day:body.newDay});
+          return json({});
+        }
         if (action === 'archive') {
           if (!date(body.day) || !validId(body.id)) return error('Некорректная запись.',400);
           const store = loadStore();
@@ -77,13 +88,22 @@ export function makeHandler(loadStore, password) {
       const start = url.searchParams.get('start'), end = url.searchParams.get('end');
       if (!date(start) || !date(end) || start > end) return error('Проверьте диапазон дат.',400);
       const store = loadStore();
-      const {blobs} = await store.list({prefix:start === end ? start+'/' : undefined});
+      const {blobs} = await store.list();
       const archived = new Set(blobs.filter(({key})=>key.endsWith('.archived')).map(({key})=>key.slice(0,-9)));
-      const selected = blobs.filter(({key})=>!key.endsWith('.archived') && !archived.has(key) &&
-        key.slice(0,10)>=start && key.slice(0,10)<=end);
+      const corrections = new Set(blobs.filter(({key})=>key.endsWith('.date')).map(({key})=>key.slice(0,-5)));
+      const inRange = day => day >= start && day <= end;
+      const selected = blobs.filter(({key})=>!key.endsWith('.archived') && !key.endsWith('.date') &&
+        !archived.has(key) && (inRange(key.slice(0,10)) || corrections.has(key)));
       const records = [];
       for (let offset=0;offset<selected.length;offset+=24) {
-        const batch = await Promise.all(selected.slice(offset,offset+24).map(({key})=>store.get(key,{type:'json'})));
+        const batch = await Promise.all(selected.slice(offset,offset+24).map(async ({key})=>{
+          const correction = corrections.has(key) ? await store.get(key+'.date',{type:'json'}) : null;
+          const sourceDay = key.slice(0,10);
+          const day = correction?.day || sourceDay;
+          if (!inRange(day)) return null;
+          const row = await store.get(key,{type:'json'});
+          return row ? {...row,day,sourceDay} : null;
+        }));
         records.push(...batch.filter(Boolean));
       }
       records.sort((a,b)=>b.day.localeCompare(a.day) || a.initials.localeCompare(b.initials));
