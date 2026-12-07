@@ -32,7 +32,7 @@
 <div class="actions"><button type="button" id="cloudLoad">Обновить онлайн-отчёт</button>
 <button type="button" id="cloudExcel">Скачать онлайн-отчёт в Excel</button>
 <button type="button" class="secondary" id="cloudSync">Отправить сохранённые записи</button></div>
-<output id="cloudStatus" role="status"></output>
+<output id="cloudStatus" role="status"></output><p id="syncStatus" role="status" hidden></p>
 <div style="overflow:auto"><table><thead><tr><th>Дата</th><th>Инициалы</th><th>Специальность врача</th><th>Сумма, ₸</th><th>Оплата</th><th>Действие</th></tr></thead><tbody id="cloudRows"></tbody></table></div>
 </section></main>
 <script>
@@ -192,7 +192,7 @@ report.onsubmit = event => {
   event.preventDefault();
   try {
     showReport();
-    if (event.submitter?.name !== 'download') return;
+    if (event.submitter?.name !== 'download') { renderCloud().catch(reportError); return; }
     const {start,end,records} = range();
     const file = URL.createObjectURL(makeExcel(records));
     const link = document.createElement('a');
@@ -244,6 +244,7 @@ const cashier = document.querySelector('#cashier');
 const password = document.querySelector('#accessPassword');
 const accessStatus = document.querySelector('#accessStatus');
 const cloudStatus = document.querySelector('#cloudStatus');
+const syncStatus = document.querySelector('#syncStatus');
 let refreshTimer;
 
 async function cloud(action, data, params = {}) {
@@ -288,16 +289,33 @@ function specialtyOf(row) {
 }
 async function publishPending(includePrevious) {
   const records = readRecords();
-  if (!records.length) return;
   const pending = records.filter(row => !row.archived && ((!row.cloudSent && (includePrevious || row.cloudId)) || (includePrevious && row.cloudSent && !row.cloudSpecialtySent)));
   for (const row of pending) row.cloudId ||= crypto.randomUUID();
   if (pending.length) localStorage.setItem(storageKey,JSON.stringify(records));
+  let sent = 0;
+  let failed = 0;
+  let archived = 0;
+  let firstError = '';
   for (const row of pending) {
-    const result = await cloud('records',{id:row.cloudId,day:row.day,initials:initialsOf(row.fio),specialty:specialtyOf(row),amount:row.amount,method:row.method});
-    const current = readRecords();
-    const item = current.find(record => record.cloudId === row.cloudId);
-    if (item) { item.cloudSent = true; item.cloudSpecialtySent = true; if (result.archived) item.archived = true; localStorage.setItem(storageKey,JSON.stringify(current)); }
+    try {
+      const result = await cloud('records',{id:row.cloudId,day:row.day,initials:initialsOf(row.fio),specialty:specialtyOf(row),amount:row.amount,method:row.method});
+      const current = readRecords();
+      const item = current.find(record => record.cloudId === row.cloudId);
+      if (item) {
+        item.cloudSent = true;
+        item.cloudSpecialtySent = true;
+        if (result.archived) item.archived = true;
+        localStorage.setItem(storageKey,JSON.stringify(current));
+      }
+      if (result.archived) archived++;
+      else sent++;
+    } catch(error) {
+      failed++;
+      firstError ||= 'Запись № '+row.id+': '+error.message;
+    }
   }
+  const saved = readRecords().filter(row=>!row.archived && row.cloudSent).length;
+  return {sent,failed,archived,saved,firstError};
 }
 async function readCloud() {
   const {start,end} = Object.fromEntries(new FormData(report));
@@ -345,9 +363,24 @@ function archiveButton(row, online) {
 }
 function reportError(error) { cloudStatus.textContent = error.message; }
 document.querySelector('#cloudLoad').onclick = () => renderCloud().catch(reportError);
+for (const field of [report.elements.start,report.elements.end]) {
+  field.addEventListener('change',()=>renderCloud().catch(reportError));
+}
 let syncJob = Promise.resolve();
 function syncOnline(includePrevious = false) {
-  syncJob = syncJob.then(() => publishPending(includePrevious)).then(renderCloud).catch(reportError);
+  syncJob = syncJob.then(async () => {
+    syncStatus.hidden = false;
+    syncStatus.textContent = 'Отправка записей…';
+    const result = await publishPending(includePrevious);
+    const {sent,failed,archived,saved,firstError} = result;
+    syncStatus.textContent = 'Отправлено: '+sent+' · Уже в онлайн-отчёте с этого устройства: '+saved+
+      (archived ? ' · В архиве: '+archived : '')+
+      (failed ? ' · Не отправлено: '+failed+'. Записи сохранены в этом браузере. '+firstError : '');
+    await renderCloud();
+  }).catch(error => {
+    if (syncStatus.textContent === 'Отправка записей…') syncStatus.textContent = 'Отправка не завершилась. '+error.message;
+    reportError(error);
+  });
   return syncJob;
 }
 document.querySelector('#cloudSync').onclick = () => syncOnline(true);
