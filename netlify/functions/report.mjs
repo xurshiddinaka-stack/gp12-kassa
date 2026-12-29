@@ -2,7 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
 
 const METHODS = ['Наличные', 'Карта', 'QR'];
-const SPECIALTIES = ["Кардиолог", "Невролог", "Травматолог", "Хирург", "Оториноларинголог (ЛОР)", "Офтальмолог", "Эндокринолог", "Уролог", "Гинеколог", "Дерматолог", "Педиатр", "Терапевт", "Стоматолог", "Справка 075", "Справка 072", "Справка 028", "Другой специалист", "Другая услуга", "Не указано"];
+const SPECIALTIES = ["Кардиолог", "Онколог", "Невролог", "Травматолог", "Хирург", "Оториноларинголог (ЛОР)", "Офтальмолог", "Эндокринолог", "Уролог", "Гинеколог", "Дерматолог", "Педиатр", "Терапевт", "Стоматолог", "Справка 075", "Справка 072", "Справка 028", "Другой специалист", "Другая услуга", "Не указано"];
 const SESSION_SECONDS = 8 * 3600;
 const json = (body, status = 200, headers = {}) => Response.json(body, {
   status, headers: {'Cache-Control':'no-store', ...headers}
@@ -33,6 +33,11 @@ function normalize(body) {
       !Number.isSafeInteger(amount) || amount < 1 || amount > 9999999900 || !METHODS.includes(method) || !validSpecialty(specialty)) return null;
   return {id,day,initials,amount,method,specialty};
 }
+function effective(row, correction) {
+  if (!correction) return {...row, revision:0, history:[]};
+  return {...row, specialty:correction.specialty, amount:correction.amount,
+    revision:correction.revision, history:correction.history};
+}
 export function makeHandler(loadStore, password) {
   const key = typeof password === 'string' && password.length >= 16 ? hash(password) : null;
   return async request => {
@@ -55,6 +60,33 @@ export function makeHandler(loadStore, password) {
         }
         if (action === 'logout') return json({},200,{'Set-Cookie':cookie('',0)});
         if (!session(request,key)) return error('Войдите в онлайн-отчёт.',401);
+        if (action === 'edit-service') {
+          if (!date(body.day) || !validId(body.id) || !validSpecialty(body.specialty) ||
+              !Number.isSafeInteger(body.amount) || body.amount < 1 || body.amount > 9999999900 ||
+              !Number.isSafeInteger(body.revision) || body.revision < 0 ||
+              !['Кассир','Администратор'].includes(body.actor) || body.confirmed !== true)
+            return error('Проверьте специальность, сумму и подтверждение.',400);
+          const store = loadStore();
+          const recordKey = body.day+'/'+body.id;
+          const [record, archived, edit] = await Promise.all([
+            store.get(recordKey,{type:'json'}),store.get(recordKey+'.archived',{type:'json'}),
+            store.getWithMetadata(recordKey+'.edit',{type:'json'})
+          ]);
+          if (!record || archived) return error('Запись недоступна для исправления.',404);
+          const current = effective(record,edit?.data);
+          if (current.revision !== body.revision) return error('Запись уже изменена. Обновите отчёт и проверьте сумму.',409);
+          if (current.amount === body.amount && current.specialty === body.specialty)
+            return json({record:current});
+          const at = new Date().toISOString();
+          const change = {at,day:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Qyzylorda'}).format(new Date(at)),
+            actor:body.actor,fromSpecialty:current.specialty || 'Не указано',toSpecialty:body.specialty,
+            fromAmount:current.amount,toAmount:body.amount,delta:body.amount-current.amount};
+          const next = {specialty:body.specialty,amount:body.amount,revision:current.revision+1,
+            history:[...current.history,change]};
+          const saved = await store.setJSON(recordKey+'.edit',next,edit ? {onlyIfMatch:edit.etag} : {onlyIfNew:true});
+          if (!saved.modified) return error('Запись уже изменена. Обновите отчёт и проверьте сумму.',409);
+          return json({record:effective(record,next)});
+        }
         if (action === 'correct-date') {
           if (!date(body.day) || !date(body.newDay) || !validId(body.id)) return error('Проверьте дату записи.',400);
           const store = loadStore();
@@ -80,8 +112,16 @@ export function makeHandler(loadStore, password) {
         const store = loadStore();
         const recordKey = row.day+'/'+row.id;
         if (await store.get(recordKey+'.archived',{type:'json'})) return json({archived:true});
-        await store.setJSON(recordKey,row);
-        return json({},201);
+        const existing = await store.get(recordKey,{type:'json'});
+        if (!existing) await store.setJSON(recordKey,row,{onlyIfNew:true});
+        else if (!existing.specialty || existing.specialty === 'Не указано') {
+          const current = await store.getWithMetadata(recordKey,{type:'json'});
+          if (current && (!current.data.specialty || current.data.specialty === 'Не указано'))
+            await store.setJSON(recordKey,{...current.data,specialty:row.specialty},{onlyIfMatch:current.etag});
+        }
+        const saved = await store.get(recordKey,{type:'json'});
+        const correction = await store.get(recordKey+'.edit',{type:'json'});
+        return json({record:effective(saved,correction)},existing ? 200 : 201);
       }
       if (request.method !== 'GET' || action !== 'records') return error('Запрос не поддерживается.',405);
       if (!session(request,key)) return error('Войдите в онлайн-отчёт.',401);
@@ -92,7 +132,7 @@ export function makeHandler(loadStore, password) {
       const archived = new Set(blobs.filter(({key})=>key.endsWith('.archived')).map(({key})=>key.slice(0,-9)));
       const corrections = new Set(blobs.filter(({key})=>key.endsWith('.date')).map(({key})=>key.slice(0,-5)));
       const inRange = day => day >= start && day <= end;
-      const selected = blobs.filter(({key})=>!key.endsWith('.archived') && !key.endsWith('.date') &&
+      const selected = blobs.filter(({key})=>!key.endsWith('.archived') && !key.endsWith('.date') && !key.endsWith('.edit') &&
         !archived.has(key) && (inRange(key.slice(0,10)) || corrections.has(key)));
       const records = [];
       for (let offset=0;offset<selected.length;offset+=24) {
@@ -102,12 +142,24 @@ export function makeHandler(loadStore, password) {
           const day = correction?.day || sourceDay;
           if (!inRange(day)) return null;
           const row = await store.get(key,{type:'json'});
-          return row ? {...row,day,sourceDay} : null;
+          const edit = row ? await store.get(key+'.edit',{type:'json'}) : null;
+          return row ? {...effective(row,edit),day,sourceDay} : null;
         }));
         records.push(...batch.filter(Boolean));
       }
       records.sort((a,b)=>b.day.localeCompare(a.day) || a.initials.localeCompare(b.initials));
-      return json({records});
+      const adjustments = [];
+      const editKeys = blobs.filter(({key})=>key.endsWith('.edit'));
+      for (let offset=0;offset<editKeys.length;offset+=24) {
+        const batch = await Promise.all(editKeys.slice(offset,offset+24).map(async ({key})=>{
+          const edit = await store.get(key,{type:'json'});
+          return (edit?.history || []).filter(change=>inRange(change.day))
+            .map(change=>({...change,sourceDay:key.slice(0,10),archived:archived.has(key.slice(0,-5))}));
+        }));
+        adjustments.push(...batch.flat());
+      }
+      adjustments.sort((a,b)=>b.at.localeCompare(a.at));
+      return json({records,adjustments});
     } catch {
       return error('Хранилище недоступно. Попробуйте ещё раз.',503);
     }
